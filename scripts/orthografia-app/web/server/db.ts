@@ -46,6 +46,18 @@ export async function ensureSchema(): Promise<void> {
     ALTER TABLE users
     ADD COLUMN IF NOT EXISTS weekly_email_last_sent_at TIMESTAMPTZ
   `;
+  await sql`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS marketing_cid TEXT
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS analytics_event_dedup (
+      idempotency_key TEXT PRIMARY KEY,
+      event_name TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
 
   await sql`
     CREATE TABLE IF NOT EXISTS subscriptions (

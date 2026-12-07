@@ -1,5 +1,8 @@
 import { useAuth } from "@clerk/clerk-react";
+import { track } from "@vercel/analytics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MARKETING_EVENTS } from "./lib/marketing/events";
+import { captureAttribution, readCampaignId } from "./lib/marketing/attribution";
 
 import type {
   AppScreen,
@@ -838,9 +841,25 @@ function AuthedApp() {
   }, [subscription]);
 
   useEffect(() => {
+    captureAttribution();
+  }, []);
+
+  useEffect(() => {
     if (!isSignedIn || !userId) return;
     void syncConsentToServer(getToken);
   }, [isSignedIn, getToken, userId]);
+
+  useEffect(() => {
+    if (!isSignedIn || !userId) return;
+    const guardKey = `signup_tracked:${userId}`;
+    if (sessionStorage.getItem(guardKey)) return;
+    sessionStorage.setItem(guardKey, "1");
+    const cid = readCampaignId();
+    void track(MARKETING_EVENTS.signupCompleted, {
+      ...(cid ? { cid } : {}),
+      kind: "lead",
+    });
+  }, [isSignedIn, userId]);
 
   useEffect(() => {
     if (!isSignedIn || !userId || subscription.loading) return;

@@ -118,6 +118,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(502).json({ error: "failed to send email" });
     }
 
+    try {
+      const { ensureSchema } = await import("../server/db.js");
+      await ensureSchema();
+      const { createHash } = await import("node:crypto");
+      const { trackMarketingEventOnce } = await import("../server/marketing-track.js");
+      const bucket = Math.floor(Date.now() / 300_000);
+      const hash = createHash("sha256").update(`${email}|${subject}|${bucket}`).digest("hex");
+      await trackMarketingEventOnce(`ortholexo:lead:${hash}`, "lead_submitted", {
+        kind: "lead",
+      });
+    } catch (trackErr) {
+      console.error("[contact-api] analytics", trackErr);
+    }
+
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.error("[contact-api]", err);

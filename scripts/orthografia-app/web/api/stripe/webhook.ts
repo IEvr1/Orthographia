@@ -121,6 +121,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       webhookSecret
     );
 
+    const {
+      trackInvoiceFirstPayment,
+      trackSubscriptionCancelled,
+      trackSubscriptionLifecycle,
+    } = await import("../../server/marketing-stripe.js");
+
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
@@ -128,12 +134,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (userId && typeof session.subscription === "string") {
           const subscription = await stripe.subscriptions.retrieve(session.subscription);
           await syncSubscription(subscription);
+          if (userId) await trackSubscriptionLifecycle(subscription, userId);
         }
         break;
       }
       case "customer.subscription.created":
       case "customer.subscription.updated": {
-        await syncSubscription(event.data.object as Stripe.Subscription);
+        const subscription = event.data.object as Stripe.Subscription;
+        await syncSubscription(subscription);
+        const userId = await resolveClerkUserId(subscription);
+        if (userId) await trackSubscriptionLifecycle(subscription, userId);
         break;
       }
       case "customer.subscription.deleted": {
@@ -146,6 +156,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             subscription.id,
           );
         }
+        if (userId) await trackSubscriptionCancelled(subscription, userId);
+        break;
+      }
+      case "invoice.paid": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const customerId = stripeCustomerId(invoice.customer ?? null);
+        const userId = customerId ? await userIdFromCustomerId(customerId) : null;
+        if (userId) await trackInvoiceFirstPayment(invoice, userId);
         break;
       }
       default:

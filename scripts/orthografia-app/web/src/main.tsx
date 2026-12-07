@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { Analytics } from "@vercel/analytics/react";
 import { ClerkProvider } from "@clerk/clerk-react";
+import { captureAttribution } from "./lib/marketing/attribution";
 import App from "./App";
 import { ContactPage } from "./pages/ContactPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
@@ -8,6 +10,7 @@ import { TermsPage } from "./pages/TermsPage";
 import "./styles/app.css";
 
 const clerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+captureAttribution();
 const path = window.location.pathname;
 
 function Root() {
@@ -26,6 +29,7 @@ const tree = (
     ) : (
       <Root />
     )}
+    <Analytics />
   </StrictMode>
 );
 

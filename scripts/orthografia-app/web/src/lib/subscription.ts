@@ -209,7 +209,11 @@ export function useSubscription(): SubscriptionState & {
 
   const startCheckout = useCallback(
     async (plan: "monthly" | "yearly" | "family") => {
-      const data = await authedPost("/stripe/checkout", { plan });
+      const { readCampaignId } = await import("./marketing/attribution");
+      const data = await authedPost("/stripe/checkout", {
+        plan,
+        marketingCid: readCampaignId(),
+      });
       return (data.url as string | undefined) ?? null;
     },
     [authedPost],
