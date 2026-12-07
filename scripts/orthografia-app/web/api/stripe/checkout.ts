@@ -46,6 +46,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const origin = appOrigin(req);
+    const marketingCid =
+      typeof req.body?.marketingCid === "string" && req.body.marketingCid.trim()
+        ? req.body.marketingCid.trim().slice(0, 255)
+        : null;
+    if (marketingCid) {
+      const { persistUserMarketingCid } = await import("../../server/marketing-stripe.js");
+      await persistUserMarketingCid(auth.userId, marketingCid);
+    }
+
+    const meta = {
+      clerkUserId: auth.userId,
+      plan,
+      ...(marketingCid ? { marketingCid } : {}),
+    };
+
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
@@ -53,11 +68,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       success_url: `${origin}/?checkout=success`,
       cancel_url: `${origin}/?checkout=cancel`,
       client_reference_id: auth.userId,
-      metadata: { clerkUserId: auth.userId, plan },
+      metadata: meta,
       subscription_data: {
-        metadata: { clerkUserId: auth.userId, plan },
+        metadata: meta,
       },
     });
+
+    if (session.id) {
+      const { trackCheckoutStarted } = await import("../../server/marketing-stripe.js");
+      await trackCheckoutStarted(session.id, auth.userId, marketingCid);
+    }
 
     return res.status(200).json({ url: session.url });
   } catch (err) {
